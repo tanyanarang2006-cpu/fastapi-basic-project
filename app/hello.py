@@ -6,11 +6,12 @@ from pydantic import BaseModel
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import time
-from sqlalchemy.orm import session
+from sqlalchemy.orm import Session
+from passlib.context import CryptContext
 from . import models,schemas
 from .databse import engine,SessionLocal,get_db
 
-
+pwd_context=CryptContext(schemes=['bcrypt'],deprecated="auto")
 models.Base.metadata.create_all(bind=engine)
 app = FastAPI()
 
@@ -60,7 +61,7 @@ def get_post():
 
 #crud operations
 @app.post("/posts",status_code=status.HTTP_201_CREATED,response_model=schemas.postresponse)
-def create_posts(post:schemas.postcreate,db:session=Depends(get_db)):
+def create_posts(post:schemas.postcreate,db:Session=Depends(get_db)):
     # cursor.execute("""insert into posts (title,content,published) values (%s,%s,%s) RETURNING *""",
     #                (post.title,post.content,post.published))
     # new_post=cursor.fetchone()
@@ -81,7 +82,7 @@ def get_latest_post():
 
 
 @app.get("/posts/{id}")
-def get_post(id:int,db:session=Depends(get_db) ):
+def get_post(id:int,db:Session=Depends(get_db) ):
     # cursor.execute("select * from posts where id=%s",str(id))
     # post=cursor.fetchone()
 
@@ -95,7 +96,7 @@ def get_post(id:int,db:session=Depends(get_db) ):
 
 #DELETIONNNNN
 @app.delete("/posts/{id}",status_code=status.HTTP_204_NO_CONTENT)
-def delete_posts(id:int,db:session=Depends(get_db)):
+def delete_posts(id:int,db:Session=Depends(get_db)):
     # cursor.execute("delete from posts where id=%s returning *",(str(id),))
     # deleted_post=cursor.fetchone()
     # conn.commit()
@@ -109,7 +110,7 @@ def delete_posts(id:int,db:session=Depends(get_db)):
 
 #updation
 @app.put("/posts/{id}")
-def update_post(id:int,updated_post:schemas.postcreate,db:session=Depends(get_db)):
+def update_post(id:int,updated_post:schemas.postcreate,db:Session=Depends(get_db)):
     # cursor.execute("update posts set title=%s,content=%s,published=%s where id=%s returning *",
     #                (post.title,post.content,post.published,str(id)))
     # updated_post=cursor.fetchone()
@@ -124,9 +125,11 @@ def update_post(id:int,updated_post:schemas.postcreate,db:session=Depends(get_db
     
     return post_query.first()
 
-@app.post("/users",status_code=status.HTTP_201_CREATED)
-def create_user(user:schemas.UserCreate,db:session=(get_db)):
-        print(user.model_dump)
+@app.post("/users",status_code=status.HTTP_201_CREATED,response_model=schemas.UserOut)
+def create_user(user:schemas.UserCreate,db:Session=Depends(get_db)):
+        #hash the password=user.password
+        hashed_password=pwd_context.hash(user.password)
+        user.password=hashed_password
         new_user=models.User(**user.dict())
         db.add(new_user)
         db.commit()
